@@ -48,7 +48,7 @@ export const readAsset = (id: string) => request<StoredAsset>((database) => data
 
 export const writeAsset = (asset: StoredAsset) => request((database) => database.transaction(ASSETS, "readwrite").objectStore(ASSETS).put(asset));
 
-function isValid(list: SceneNode[]): boolean {
+export function isValid(list: SceneNode[]): boolean {
   const ids = new Set(list.map((node) => node.id));
   const root = list.find((node) => node.id === ROOT);
   if (!root || root.children.length === 0) return false;
@@ -86,6 +86,29 @@ async function collectAssets() {
   if (unused.length === 0) return;
   const store = db.transaction(ASSETS, "readwrite").objectStore(ASSETS);
   for (const key of unused) store.delete(key);
+}
+
+const done = (transaction: IDBTransaction) =>
+  new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+
+export async function replaceDocument(list: readonly SceneNode[], assets: readonly StoredAsset[]): Promise<boolean> {
+  const database = db;
+  if (!database) return false;
+  window.clearTimeout(timer);
+  dirty.clear();
+  db = null;
+  const transaction = database.transaction([NODES, ASSETS], "readwrite");
+  const nodeStore = transaction.objectStore(NODES);
+  const assetStore = transaction.objectStore(ASSETS);
+  nodeStore.clear();
+  for (const node of list) nodeStore.put(node);
+  for (const asset of assets) assetStore.put(asset);
+  await done(transaction);
+  return true;
 }
 
 export async function startPersistence() {
