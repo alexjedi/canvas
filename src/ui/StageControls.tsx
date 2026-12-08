@@ -1,9 +1,13 @@
 import { Redo2, Undo2 } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { canRedo, canUndo } from "../doc/store";
 import { redoAction, undoAction } from "../editor/actions";
 import { IconButton } from "./controls/IconButton";
 import { useFrame } from "./hooks";
+import { session } from "../workspace/session";
 import { ZoomControl } from "./ZoomControl";
+
+const ShareButton = import.meta.env.VITE_SERVER ? lazy(() => import("./share/ShareButton")) : null;
 
 export function StageControls() {
   const undoable = useFrame(canUndo);
@@ -20,6 +24,12 @@ export function StageControls() {
         </IconButton>
         <span className="mx-1 h-4 w-px bg-field-2" />
         <ZoomControl />
+        {ShareButton && session.role === "owner" && (
+          <Suspense>
+            <span className="mx-1 h-4 w-px bg-field-2" />
+            <ShareButton />
+          </Suspense>
+        )}
       </div>
     </div>
   );

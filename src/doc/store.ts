@@ -12,6 +12,7 @@ interface Entry {
 
 export const nodes = new Map<string, SceneNode>();
 export const structure = { version: 0 };
+export const access = { locked: false };
 
 const HISTORY_LIMIT = 200;
 const MERGE_WINDOW = 600;
@@ -29,8 +30,8 @@ let mergeable = false;
 
 const snapshot = (node: SceneNode): SceneNode => ({ ...node, children: node.children.slice() });
 
-function emit(ids: Iterable<string>) {
-  commitListeners.forEach((fn) => fn(ids));
+function emit(changed: Map<string, unknown> | string[]) {
+  commitListeners.forEach((fn) => fn(Array.isArray(changed) ? changed : changed.keys()));
 }
 
 export function onCommit(fn: (ids: Iterable<string>) => void) {
@@ -40,7 +41,10 @@ export function onCommit(fn: (ids: Iterable<string>) => void) {
   };
 }
 
+export const openIds = (): Iterable<string> | null => open?.keys() ?? null;
+
 export function edit(id: string): SceneNode | undefined {
+  if (access.locked) return undefined;
   const node = nodes.get(id);
   if (open && !open.has(id)) open.set(id, node ? snapshot(node) : null);
   if (node) node.version++;
@@ -89,7 +93,7 @@ export function end() {
   }
   mergeable = true;
   future.length = 0;
-  emit(before.keys());
+  emit(before);
 }
 
 export function transact<T>(fn: () => T, mergeKey = ""): T {
@@ -129,27 +133,27 @@ export function abort() {
 }
 
 export function undo() {
-  if (depth > 0) return;
+  if (depth > 0 || access.locked) return;
   const entry = past.pop();
   if (!entry) return;
   restore(entry.before);
   future.push(entry);
   mergeable = false;
-  emit(entry.before.keys());
+  emit(entry.before);
 }
 
 export function redo() {
-  if (depth > 0) return;
+  if (depth > 0 || access.locked) return;
   const entry = future.pop();
   if (!entry) return;
   restore(entry.after);
   past.push(entry);
   mergeable = false;
-  emit(entry.after.keys());
+  emit(entry.after);
 }
 
-export const canUndo = () => past.length > 0;
-export const canRedo = () => future.length > 0;
+export const canUndo = () => !access.locked && past.length > 0;
+export const canRedo = () => !access.locked && future.length > 0;
 
 export function setProps(id: string, props: Partial<NodeProps>) {
   begin();
@@ -213,6 +217,26 @@ export function moveNode(id: string, parentId: string, index = -1) {
     node.parent = parentId;
   }
   end();
+}
+
+export function applyRemote(incoming: SceneNode[], removed: string[]) {
+  const ids: string[] = [];
+  for (const next of incoming) {
+    const node = nodes.get(next.id);
+    if (node) {
+      const version = Math.max(node.version, next.version) + 1;
+      Object.assign(node, next);
+      node.version = version;
+    } else {
+      nodes.set(next.id, next);
+    }
+    ids.push(next.id);
+  }
+  for (const id of removed) if (nodes.delete(id)) ids.push(id);
+  if (ids.length === 0) return;
+  structure.version++;
+  invalidate();
+  emit(ids);
 }
 
 export function loadNodes(list: SceneNode[]) {

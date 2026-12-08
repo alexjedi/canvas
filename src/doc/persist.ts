@@ -1,11 +1,15 @@
 import { createDocument, normalizeNode } from "./create";
+import { done, openIndexed } from "./idb";
 import { loadNodes, nodes, onCommit } from "./store";
 import { ROOT, type SceneNode } from "./types";
 
-const DB_NAME = "canvas";
 const NODES = "nodes";
 const ASSETS = "assets";
+const META = "meta";
 const FLUSH_DELAY = 400;
+
+export const UNSENT = "unsent";
+export const SEQ = "seq";
 
 export interface StoredAsset {
   id: string;
@@ -18,18 +22,12 @@ const dirty = new Set<string>();
 let db: IDBDatabase | null = null;
 let timer = 0;
 
-function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 2);
-    request.onupgradeneeded = () => {
-      const database = request.result;
-      if (!database.objectStoreNames.contains(NODES)) database.createObjectStore(NODES, { keyPath: "id" });
-      if (!database.objectStoreNames.contains(ASSETS)) database.createObjectStore(ASSETS, { keyPath: "id" });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+const openDatabase = (name: string) =>
+  openIndexed(name, 3, (database) => {
+    if (!database.objectStoreNames.contains(NODES)) database.createObjectStore(NODES, { keyPath: "id" });
+    if (!database.objectStoreNames.contains(ASSETS)) database.createObjectStore(ASSETS, { keyPath: "id" });
+    if (!database.objectStoreNames.contains(META)) database.createObjectStore(META);
   });
-}
 
 function request<T>(build: (database: IDBDatabase) => IDBRequest<T>): Promise<T | undefined> {
   return new Promise((resolve) => {
@@ -46,7 +44,23 @@ function request<T>(build: (database: IDBDatabase) => IDBRequest<T>): Promise<T 
 
 export const readAsset = (id: string) => request<StoredAsset>((database) => database.transaction(ASSETS, "readonly").objectStore(ASSETS).get(id));
 
-export const writeAsset = (asset: StoredAsset) => request((database) => database.transaction(ASSETS, "readwrite").objectStore(ASSETS).put(asset));
+export const readMeta = <T>(key: string) => request<T>((database) => database.transaction(META, "readonly").objectStore(META).get(key));
+
+export const writeMeta = (key: string, value: unknown) => void request((database) => database.transaction(META, "readwrite").objectStore(META).put(value, key));
+
+export function writeAsset(asset: StoredAsset): Promise<boolean> {
+  if (!db) return Promise.resolve(false);
+  try {
+    const transaction = db.transaction(ASSETS, "readwrite");
+    transaction.objectStore(ASSETS).put(asset);
+    return done(transaction).then(
+      () => true,
+      () => false,
+    );
+  } catch {
+    return Promise.resolve(false);
+  }
+}
 
 export function isValid(list: SceneNode[]): boolean {
   const ids = new Set(list.map((node) => node.id));
@@ -77,6 +91,13 @@ function saveAll() {
   flush();
 }
 
+export function resetStored() {
+  if (!db) return;
+  dirty.clear();
+  db.transaction(NODES, "readwrite").objectStore(NODES).clear();
+  saveAll();
+}
+
 async function collectAssets() {
   const keys = await request((database) => database.transaction(ASSETS, "readonly").objectStore(ASSETS).getAllKeys());
   if (!keys || !db) return;
@@ -88,22 +109,16 @@ async function collectAssets() {
   for (const key of unused) store.delete(key);
 }
 
-const done = (transaction: IDBTransaction) =>
-  new Promise<void>((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error);
-  });
-
 export async function replaceDocument(list: readonly SceneNode[], assets: readonly StoredAsset[]): Promise<boolean> {
   const database = db;
   if (!database) return false;
   window.clearTimeout(timer);
   dirty.clear();
   db = null;
-  const transaction = database.transaction([NODES, ASSETS], "readwrite");
+  const transaction = database.transaction([NODES, ASSETS, META], "readwrite");
   const nodeStore = transaction.objectStore(NODES);
   const assetStore = transaction.objectStore(ASSETS);
+  transaction.objectStore(META).put([...nodes.keys(), ...list.map((node) => node.id)], UNSENT);
   nodeStore.clear();
   for (const node of list) nodeStore.put(node);
   for (const asset of assets) assetStore.put(asset);
@@ -111,9 +126,9 @@ export async function replaceDocument(list: readonly SceneNode[], assets: readon
   return true;
 }
 
-export async function startPersistence() {
+export async function startPersistence(name: string) {
   try {
-    db = await openDatabase();
+    db = await openDatabase(name);
   } catch {
     db = null;
   }

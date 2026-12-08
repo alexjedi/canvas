@@ -1,6 +1,8 @@
+import { download } from "../render/export";
+import { heldAsset } from "./assets";
 import { normalizeNode } from "./create";
 import { isValid, readAsset, replaceDocument, type StoredAsset } from "./persist";
-import { nodes } from "./store";
+import { access, nodes } from "./store";
 import type { SceneNode } from "./types";
 
 interface FileAsset {
@@ -32,16 +34,11 @@ export async function saveFile() {
   for (const node of nodes.values()) if (node.asset) used.add(node.asset);
   const assets: FileAsset[] = [];
   for (const id of used) {
-    const stored = await readAsset(id);
+    const stored = heldAsset(id) ?? (await readAsset(id));
     if (stored) assets.push({ id, width: stored.width, height: stored.height, data: await toDataUrl(stored.blob) });
   }
   const file: DocumentFile = { format: "canvas", version: 1, nodes: [...nodes.values()], assets };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: "application/json" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = FILE_NAME;
-  link.click();
-  URL.revokeObjectURL(url);
+  download(new Blob([JSON.stringify(file)], { type: "application/json" }), FILE_NAME);
 }
 
 export async function readFile(source: Blob): Promise<{ nodes: SceneNode[]; assets: StoredAsset[] } | null> {
@@ -64,6 +61,7 @@ async function openFile(source: Blob) {
 }
 
 export function pickFile() {
+  if (access.locked) return;
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "application/json,.json";

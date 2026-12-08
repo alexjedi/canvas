@@ -8,7 +8,7 @@ A small, fast vector editor that runs in the browser: the basic design toolset a
 
 Canvas covers the part of a design tool that gets used every day (frames, shapes, vectors, text, auto layout, export) and leaves the rest out. Speed is the main criterion for every decision: the editor should open at once and stay smooth on a large document.
 
-It was built first for one person on a MacBook and is public for anyone to use, fork or learn from. There is no account and no server: the document and its images are saved in your browser.
+It was built first for one person on a MacBook and is public for anyone to use, fork or learn from. The public site has no account and no server: projects and their images are saved in your browser. If you want them on every device, you can host your own copy.
 
 ## Features
 
@@ -60,18 +60,37 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm build` typechecks and builds a static site to `dist/`, which any static host can serve.
+`pnpm build` typechecks and builds a static site to `dist/`, which any static host can serve, as long as unknown paths such as `/p/<id>` fall back to `index.html`.
 
 Under the hood it is TypeScript, React and Tailwind CSS on Vite, with a WebGL2 compositor over Canvas2D-rasterized layer textures.
 
+## Hosting
+
+The static build needs nothing but a host that serves `index.html` for unknown paths. Projects then live in the browser that made them.
+
+To have projects follow you across devices, deploy the server. It is a single Cloudflare Worker that stores projects in D1, images in R2 and each document in its own Durable Object, and the free plan is enough for personal use. It adds sign-in for one owner, share links with view or edit access, version history and live editing. Cloudflare is the only supported backend; it keeps the whole thing to one deploy with no machine to look after.
+
+```sh
+npx wrangler d1 create canvas
+npx wrangler r2 bucket create canvas
+npx wrangler d1 migrations apply canvas --remote
+node scripts/hash-password.mjs | npx wrangler secret put OWNER_PASSWORD_HASH
+openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET
+pnpm deploy
+```
+
+Copy the `database_id` printed by the first command into `wrangler.jsonc` before applying migrations, and enable R2 in the Cloudflare dashboard if you have not used it before. Put the Worker on a custom domain, since the session cookie and share links are tied to the address. To try it locally, write the two secrets to `.dev.vars`, run the migrations with `--local` and start `pnpm dev:server`.
+
 ## Todo
 
-- [ ] Layer tree virtualization for very large documents
-- [ ] Saved documents that follow you across devices, on [x2sdk](https://github.com/algox2/x2sdk)
-- [ ] Sharing a document by link
-- [ ] Live multiplayer
-
-The server-backed items are optional: Canvas will keep working as a static, local-only app when no server is configured.
+- [x] Projects and folders
+- [x] Saved documents that follow you across devices
+- [x] Sharing a document by link
+- [x] Live multiplayer
+- [x] Version history
+- [ ] A visible sync status and a message when an image fails to save
+- [ ] Copy and paste between tabs
+- [ ] Cleanup of images left behind by deleted projects
 
 ## Contributing
 

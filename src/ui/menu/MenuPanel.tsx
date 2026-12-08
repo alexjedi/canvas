@@ -3,6 +3,7 @@ import { useState } from "react";
 import { pickFile, saveFile } from "../../doc/file";
 import { toggleTheme } from "../../editor/actions";
 import { toggleChrome } from "../../editor/state";
+import { session } from "../../workspace/session";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Section } from "../controls/Section";
 import { MenuRow } from "./MenuRow";
@@ -20,7 +21,7 @@ export function MenuPanel() {
       </Section>
       <Section title="File">
         <MenuRow icon={<Download size={14} />} label="Save as a file" onClick={() => void saveFile()} />
-        <MenuRow icon={<FolderOpen size={14} />} label="Open file" onClick={() => setOpening(true)} />
+        {session.role !== "view" && <MenuRow icon={<FolderOpen size={14} />} label="Open file" onClick={() => setOpening(true)} />}
       </Section>
       <Section title="About">
         <MenuRow icon={<ExternalLink size={14} />} label="GitHub" hint="alexjedi/canvas" onClick={() => window.open(REPOSITORY, "_blank", "noopener")} />
