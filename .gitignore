@@ -6,3 +6,4 @@ dist
 *.log
 .dev.vars
 CLAUDE.md
+wrangler.local.jsonc

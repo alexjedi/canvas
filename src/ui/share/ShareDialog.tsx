@@ -36,7 +36,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog.Root open onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-ending-style:duration-100 data-starting-style:opacity-0" />
         <Dialog.Popup className={popupClass("fixed top-1/2 left-1/2 z-50 flex w-80 -translate-x-1/2 -translate-y-1/2 flex-col gap-2 p-4")}>
           <Dialog.Title className="text-tx">Share by link</Dialog.Title>
           <Dialog.Description className="text-tx-2">Anyone with a link can open this project without an account. Double-click a link to name it. A link can be copied only right after it is created.</Dialog.Description>

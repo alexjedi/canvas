@@ -28,7 +28,7 @@ export function ProjectHeader() {
           <IconButton tip="All projects" onClick={() => location.assign("/")}>
             <House size={15} />
           </IconButton>
-          <InlineName name={name} onRename={rename} className="text-tx" />
+          <InlineName name={name} onRename={rename} className="text-tx" framed />
         </>
       ) : (
         <span className="min-w-0 flex-1 truncate px-2 text-tx">{name}</span>

@@ -6,16 +6,17 @@ interface InlineNameProps {
   onRename: (name: string) => void;
   className?: string;
   renaming?: boolean;
+  framed?: boolean;
   onEnd?: () => void;
 }
 
-export function InlineName({ name, onRename, className, renaming, onEnd }: InlineNameProps) {
+export function InlineName({ name, onRename, className, renaming, framed, onEnd }: InlineNameProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? (renaming ? name : null);
 
   if (value === null) {
     return (
-      <span onDoubleClick={renaming === undefined ? () => setDraft(name) : undefined} className={cx("min-w-0 flex-1 truncate", className)}>
+      <span onDoubleClick={renaming === undefined ? () => setDraft(name) : undefined} className={cx("min-w-0 flex-1 truncate", framed && "-mx-1 cursor-text rounded-sm px-1 py-0.5 outline-1 -outline-offset-1 outline-transparent transition-[outline-color] hover:outline-field-3", className)}>
         {name}
       </span>
     );

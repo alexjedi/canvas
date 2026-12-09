@@ -3,9 +3,10 @@ import { workspace } from "../../workspace";
 import { changedName } from "../../workspace/names";
 import type { Folder } from "../../workspace/types";
 import { cx } from "../controls/cx";
+import { DropLine } from "../controls/DropLine";
 import { InlineName } from "../layers/InlineName";
 import { LayerToggle } from "../layers/LayerToggle";
-import { endDrag, startDrag, useDropTarget, type Dragged } from "./drag";
+import { endDrag, startDrag, useDropTarget, type Dragged, type DropZone } from "./drag";
 import type { Run } from "./useLibrary";
 
 const INDENT = 14;
@@ -19,16 +20,22 @@ interface FolderRowProps {
   contains: (ancestor: string, id: string) => boolean;
   onOpen: () => void;
   onToggle: (open?: boolean) => void;
+  onPlace: (id: string, zone: DropZone) => void;
   run: Run;
 }
 
-export function FolderRow({ folder, depth, hasChildren, expanded, active, contains, onOpen, onToggle, run }: FolderRowProps) {
+export function FolderRow({ folder, depth, hasChildren, expanded, active, contains, onOpen, onToggle, onPlace, run }: FolderRowProps) {
   const accepts = (item: Dragged) => item.kind === "project" || (item.id !== folder.id && !contains(item.id, folder.id));
-  const drop = useDropTarget(accepts, (item) => {
-    if (item.kind === "project") return run(workspace.updateProject(item.id, { folder: folder.id }));
-    onToggle(true);
-    run(workspace.updateFolder(item.id, { parent: folder.id }));
-  });
+  const drop = useDropTarget(
+    accepts,
+    (item, zone) => {
+      if (item.kind === "project") return run(workspace.updateProject(item.id, { folder: folder.id }));
+      if (zone !== "inside") return onPlace(item.id, zone);
+      onToggle(true);
+      run(workspace.updateFolder(item.id, { parent: folder.id }));
+    },
+    (item) => item.kind === "folder",
+  );
 
   function rename(next: string) {
     const changed = changedName(next, folder.name);
@@ -49,11 +56,12 @@ export function FolderRow({ folder, depth, hasChildren, expanded, active, contai
       {...drop.handlers}
       style={{ paddingLeft: depth * INDENT + 4 }}
       className={cx(
-        "group flex h-7 shrink-0 cursor-default items-center gap-1 rounded-md pr-1 transition-colors",
+        "group relative flex h-7 shrink-0 cursor-default items-center gap-1 rounded-md pr-1",
         active ? "bg-field-2 text-tx" : "text-tx-2 hover:bg-field",
-        drop.over && "ring-[1.5px] ring-bl ring-inset",
+        drop.zone === "inside" && "ring-[1.5px] ring-bl ring-inset",
       )}
     >
+      {(drop.zone === "above" || drop.zone === "below") && <DropLine edge={drop.zone} />}
       <button
         aria-label={expanded ? "Collapse" : "Expand"}
         onClick={(event) => {

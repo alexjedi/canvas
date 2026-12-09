@@ -5,6 +5,8 @@ export interface Dragged {
   id: string;
 }
 
+export type DropZone = "above" | "inside" | "below";
+
 let dragged: Dragged | null = null;
 
 export function startDrag(event: DragEvent, item: Dragged) {
@@ -17,23 +19,29 @@ export function endDrag() {
   dragged = null;
 }
 
-export function useDropTarget(accepts: (item: Dragged) => boolean, onDrop: (item: Dragged) => void) {
-  const [over, setOver] = useState(false);
+export function useDropTarget(accepts: (item: Dragged) => boolean, onDrop: (item: Dragged, zone: DropZone) => void, edges?: (item: Dragged) => boolean) {
+  const [zone, setZone] = useState<DropZone | null>(null);
   return {
-    over,
+    zone,
     handlers: {
       onDragOver(event: DragEvent) {
         if (!dragged || !accepts(dragged)) return;
         event.preventDefault();
         event.stopPropagation();
-        if (!over) setOver(true);
+        let next: DropZone = "inside";
+        if (edges?.(dragged)) {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const ratio = (event.clientY - bounds.top) / bounds.height;
+          next = ratio < 0.25 ? "above" : ratio > 0.75 ? "below" : "inside";
+        }
+        if (zone !== next) setZone(next);
       },
-      onDragLeave: () => setOver(false),
+      onDragLeave: () => setZone(null),
       onDrop(event: DragEvent) {
         event.preventDefault();
         event.stopPropagation();
-        setOver(false);
-        if (dragged && accepts(dragged)) onDrop(dragged);
+        setZone(null);
+        if (dragged && zone && accepts(dragged)) onDrop(dragged, zone);
         dragged = null;
       },
     },

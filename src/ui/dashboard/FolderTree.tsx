@@ -3,8 +3,10 @@ import { useMemo, useState, type ReactNode } from "react";
 import { workspace } from "../../workspace";
 import { TOP, type Folder } from "../../workspace/types";
 import { IconButton } from "../controls/IconButton";
+import { ResizablePanel } from "../controls/ResizablePanel";
 import { Section } from "../controls/Section";
 import { FolderRow } from "./FolderRow";
+import type { DropZone } from "./drag";
 import { PlaceRow } from "./PlaceRow";
 import { TRASH, type Run } from "./useLibrary";
 
@@ -53,6 +55,15 @@ export function FolderTree({ folders, current, onOpen, run, footer }: FolderTree
     return false;
   }
 
+  function place(id: string, target: Folder, zone: DropZone) {
+    const siblings = folders.filter((folder) => folder.parent === target.parent && folder.id !== id).sort((a, b) => a.position - b.position);
+    const at = siblings.indexOf(target);
+    const before = zone === "above" ? siblings[at - 1] : target;
+    const after = zone === "above" ? target : siblings[at + 1];
+    const position = before && after ? (before.position + after.position) / 2 : before ? before.position + 1 : after.position - 1;
+    run(workspace.updateFolder(id, { parent: target.parent, position }));
+  }
+
   function toggle(id: string, open?: boolean) {
     setExpanded((previous) => {
       const next = new Set(previous);
@@ -63,7 +74,7 @@ export function FolderTree({ folders, current, onOpen, run, footer }: FolderTree
   }
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col overflow-hidden rounded-2xl bg-panel">
+    <ResizablePanel>
       <Section title="Library">
         <PlaceRow
           icon={<Layers size={13} />}
@@ -100,12 +111,13 @@ export function FolderTree({ folders, current, onOpen, run, footer }: FolderTree
               contains={contains}
               onOpen={() => onOpen(folder.id)}
               onToggle={(open) => toggle(folder.id, open)}
+              onPlace={(id, zone) => place(id, folder, zone)}
               run={run}
             />
           ))}
         </div>
       </Section>
       {footer && <div className="mt-auto flex flex-col p-3">{footer}</div>}
-    </aside>
+    </ResizablePanel>
   );
 }

@@ -31,7 +31,7 @@ export function ProjectRow({ project, run }: { project: Project; run: Run }) {
         onClick={() => !project.trashed && !renaming && location.assign(projectPath(project.id))}
         onDragStart={(event) => startDrag(event, { kind: "project", id: project.id })}
         onDragEnd={endDrag}
-        className="group flex h-9 shrink-0 cursor-default items-center gap-2 rounded-md px-2 text-tx-2 transition-colors hover:bg-field hover:text-tx"
+        className="group flex h-9 shrink-0 cursor-default items-center gap-2 rounded-md px-2 text-tx-2 hover:bg-field hover:text-tx"
       >
         <span className="shrink-0 text-tx-3">
           <File size={13} />

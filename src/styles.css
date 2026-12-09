@@ -45,6 +45,9 @@
   --color-panel: var(--color-panel);
   --color-stage: var(--color-stage);
   --shadow-pop: var(--shadow-pop);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
@@ -56,5 +59,14 @@
   :focus-visible {
     outline: 2px solid color-mix(in oklch, var(--color-bl) 70%, transparent);
     outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      scale: none !important;
+      transition-property: opacity, color, background-color !important;
+    }
   }
 }

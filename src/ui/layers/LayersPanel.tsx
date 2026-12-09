@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { session } from "../../workspace/session";
+import { ResizablePanel } from "../controls/ResizablePanel";
 import { Segmented } from "../controls/Segmented";
 import { MenuPanel } from "../menu/MenuPanel";
 import { LayerTree } from "./LayerTree";
@@ -21,7 +22,7 @@ export function LayersPanel() {
   const [tab, setTab] = useState<Tab>("layers");
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col overflow-hidden rounded-2xl bg-panel">
+    <ResizablePanel>
       <ProjectHeader />
       <Segmented value={tab} options={HistoryPanel && session.role === "owner" ? OWNER_TABS : TABS} onChange={setTab} className="mx-3 mt-2 shrink-0" />
       {tab === "history" && HistoryPanel ? (
@@ -36,6 +37,6 @@ export function LayersPanel() {
           <LayerTree />
         </>
       )}
-    </aside>
+    </ResizablePanel>
   );
 }

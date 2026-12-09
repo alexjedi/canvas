@@ -13,7 +13,7 @@ import { inferLayout, isLayout } from "../doc/layout";
 import { access, canRedo, canUndo, edit, insertNodes, moveNode, nodes, redo, removeNode, setProps, transact, undo } from "../doc/store";
 import { ROOT, type NodeProps, type Paint, type Point, type SceneNode, type TextSizing, type TextStyle, type VectorPath } from "../doc/types";
 import { grid } from "./prefs";
-import { camera, editor, rangeOf, sanitize, select, setCamera, setEditing, setPage, setPoints, setTool, toWorld, viewport, type DropPosition } from "./state";
+import { camera, editor, paintTargets, rangeOf, sanitize, select, setCamera, setEditing, setPage, setPoints, setTool, toWorld, viewport, type DropPosition } from "./state";
 
 const FIT_PADDING = 64;
 const DUPLICATE_GAP = 100;
@@ -43,7 +43,7 @@ function fillProps(node: SceneNode, fill: Paint | null): Partial<NodeProps> {
 
 export function setSelected<K extends keyof NodeProps>(key: K, value: NodeProps[K], mergeKey = "") {
   transact(() => {
-    for (const id of editor.selection) {
+    for (const id of key === "fill" || key === "stroke" ? paintTargets() : editor.selection) {
       const node = nodes.get(id);
       if (!node) continue;
       setProps(id, key === "fill" ? fillProps(node, value as Paint | null) : ({ [key]: value } as Partial<NodeProps>));
@@ -60,7 +60,7 @@ export function setSelectedPair<K extends keyof NodeProps>(first: K, second: K, 
 
 export function patchSelected<K extends "fill" | "stroke">(key: K, patch: Partial<NonNullable<NodeProps[K]>>, fallback: NonNullable<NodeProps[K]>) {
   transact(() => {
-    for (const id of editor.selection) {
+    for (const id of paintTargets()) {
       const node = nodes.get(id);
       if (!node) continue;
       const next = { ...(node[key] ?? fallback), ...patch };
@@ -663,6 +663,13 @@ export function toggleFlag(id: string, key: "visible" | "locked") {
 export function createPage() {
   if (access.locked) return;
   setPage(addPage());
+}
+
+export function movePage(id: string, targetId: string, edge: "above" | "below") {
+  const root = nodes.get(ROOT);
+  if (access.locked || !root || id === targetId) return;
+  const at = root.children.filter((page) => page !== id).indexOf(targetId);
+  if (at >= 0) moveNode(id, ROOT, edge === "above" ? at : at + 1);
 }
 
 export function deletePage(id: string) {

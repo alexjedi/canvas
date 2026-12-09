@@ -18,9 +18,9 @@ export function PlaceRow({ icon, label, active, onOpen, onDropProject }: PlaceRo
       onClick={onOpen}
       {...drop.handlers}
       className={cx(
-        "flex h-7 shrink-0 cursor-default items-center gap-2 rounded-md px-2 transition-colors",
+        "flex h-7 shrink-0 cursor-default items-center gap-2 rounded-md px-2",
         active ? "bg-field-2 text-tx" : "text-tx-2 hover:bg-field",
-        drop.over && "ring-[1.5px] ring-bl ring-inset",
+        drop.zone && "ring-[1.5px] ring-bl ring-inset",
       )}
     >
       <span className="shrink-0 text-tx-3">{icon}</span>
